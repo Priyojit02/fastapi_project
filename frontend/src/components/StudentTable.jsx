@@ -19,7 +19,7 @@ function getInitials(name = '') {
   )
 }
 
-const AVATAR_TONES = ['tone-indigo', 'tone-emerald', 'tone-amber', 'tone-sky', 'tone-violet']
+const AVATAR_TONES = ['tone-blue', 'tone-navy', 'tone-sky', 'tone-steel']
 function getTone(id = '') {
   const sum = [...String(id)].reduce((acc, ch) => acc + ch.charCodeAt(0), 0)
   return AVATAR_TONES[sum % AVATAR_TONES.length]
