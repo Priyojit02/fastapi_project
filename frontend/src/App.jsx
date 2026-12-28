@@ -65,9 +65,20 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('overview')
   const [viewMode, setViewMode] = useState('table') // 'table' | 'grid'
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => window.localStorage.getItem('scholardesk-sidebar-collapsed') === '1',
+  )
   const [selectedStudent, setSelectedStudent] = useState(null)
   const [modalState, setModalState] = useState(null) // { mode: 'create' | 'edit', student }
   const [deleteTarget, setDeleteTarget] = useState(null)
+
+  useEffect(() => {
+    window.localStorage.setItem('scholardesk-sidebar-collapsed', sidebarCollapsed ? '1' : '0')
+  }, [sidebarCollapsed])
+
+  const toggleSidebarCollapse = useCallback(() => {
+    setSidebarCollapsed((prev) => !prev)
+  }, [])
 
   // useRef for DOM focus shortcut (`/`)
   const searchInputRef = useRef(null)
@@ -95,11 +106,14 @@ export default function App() {
       } else if (e.key.toLowerCase() === 'd') {
         e.preventDefault()
         toggleTheme()
+      } else if (e.key === '[') {
+        e.preventDefault()
+        toggleSidebarCollapse()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [activeTab, modalState, deleteTarget, toggleTheme])
+  }, [activeTab, modalState, deleteTarget, toggleTheme, toggleSidebarCollapse])
 
   const totalPages = Math.max(1, Math.ceil(totalStudents / limit))
 
@@ -152,6 +166,8 @@ export default function App() {
         apiStatus={apiStatus}
         mobileOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebarCollapse}
       />
 
       <div className="main-area">

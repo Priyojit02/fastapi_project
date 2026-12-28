@@ -7,92 +7,145 @@ const NAV_ITEMS = [
   { id: 'analytics', label: 'Analytics', icon: ChartIcon },
 ]
 
-export function Sidebar({ activeTab, onSelectTab, totalStudents, apiStatus, mobileOpen, onClose }) {
+export function Sidebar({
+  activeTab,
+  onSelectTab,
+  totalStudents,
+  apiStatus,
+  mobileOpen,
+  onClose,
+  collapsed,
+  onToggleCollapse,
+}) {
   const { theme, toggleTheme } = useTheme()
 
   return (
     <>
       {mobileOpen && <div className="sidebar-scrim" onClick={onClose} />}
-      <aside className={`sidebar ${mobileOpen ? 'open' : ''}`} aria-label="Main navigation">
+      <aside
+        className={`sidebar ${mobileOpen ? 'open' : ''} ${collapsed ? 'collapsed' : ''}`}
+        aria-label="Main navigation"
+      >
         <div className="sidebar-brand">
-          <div className="brand-mark">
+          <div className="brand-mark" title="ScholarDesk">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <path d="M22 10L12 5 2 10l10 5 10-5z" />
               <path d="M6 12v5c3 3 9 3 12 0v-5" />
             </svg>
           </div>
-          <div className="brand-text">
-            <span className="brand-name">ScholarDesk</span>
-            <span className="brand-tier">Enterprise Portal</span>
-          </div>
+          {!collapsed && (
+            <div className="brand-text">
+              <span className="brand-name">ScholarDesk</span>
+              <span className="brand-tier">Enterprise Portal</span>
+            </div>
+          )}
+          <button
+            type="button"
+            className="collapse-btn"
+            onClick={onToggleCollapse}
+            title={collapsed ? 'Expand sidebar ([)' : 'Collapse sidebar ([)'}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!collapsed}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              style={{ transform: collapsed ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }}
+            >
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
         </div>
 
         <div className="nav-section">
-          <div className="nav-label">Workspace</div>
+          {!collapsed && <div className="nav-label">Workspace</div>}
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
               className={`nav-item ${activeTab === id ? 'active' : ''}`}
+              title={collapsed ? label : undefined}
               onClick={() => {
                 onSelectTab(id)
                 onClose()
               }}
             >
               <Icon />
-              <span>{label}</span>
-              {id === 'directory' && <span className="nav-badge">{totalStudents}</span>}
+              {!collapsed && <span>{label}</span>}
+              {!collapsed && id === 'directory' && <span className="nav-badge">{totalStudents}</span>}
             </button>
           ))}
         </div>
 
         <div className="nav-section">
-          <div className="nav-label">Developer</div>
+          {!collapsed && <div className="nav-label">Developer</div>}
           <a
             className="nav-item"
             href={`${API_URL}/docs`}
             target="_blank"
             rel="noreferrer"
+            title={collapsed ? 'Swagger API Docs' : undefined}
           >
             <CodeIcon />
-            <span>Swagger API Docs</span>
-            <span className="nav-ext">↗</span>
+            {!collapsed && <span>Swagger API Docs</span>}
+            {!collapsed && <span className="nav-ext">↗</span>}
           </a>
           <a
             className="nav-item"
             href="https://github.com/Priyojit02/fastapi_project"
             target="_blank"
             rel="noreferrer"
+            title={collapsed ? 'GitHub Repo' : undefined}
           >
             <RepoIcon />
-            <span>GitHub Repo</span>
-            <span className="nav-ext">↗</span>
+            {!collapsed && <span>GitHub Repo</span>}
+            {!collapsed && <span className="nav-ext">↗</span>}
           </a>
         </div>
 
         <div className="sidebar-footer">
-          <div className="status-card">
-            <div className="status-row">
-              <span className={`dot ${apiStatus}`} aria-hidden="true" />
-              <span className="status-text">
-                {apiStatus === 'online'
-                  ? 'API Operational'
-                  : apiStatus === 'error'
-                    ? 'API Offline'
-                    : 'Connecting…'}
-              </span>
+          {!collapsed ? (
+            <div className="status-card">
+              <div className="status-row">
+                <span className={`dot ${apiStatus}`} aria-hidden="true" />
+                <span className="status-text">
+                  {apiStatus === 'online'
+                    ? 'API Operational'
+                    : apiStatus === 'error'
+                      ? 'API Offline'
+                      : 'Connecting…'}
+                </span>
+              </div>
+              <div className="status-sub">FastAPI • PostgreSQL 18</div>
             </div>
-            <div className="status-sub">FastAPI • PostgreSQL 18</div>
-          </div>
+          ) : (
+            <div
+              className="status-dot-only"
+              title={apiStatus === 'online' ? 'API Operational' : 'API Status'}
+            >
+              <span className={`dot ${apiStatus}`} aria-hidden="true" />
+            </div>
+          )}
 
-          <button type="button" className="theme-switch" onClick={toggleTheme}>
+          <button
+            type="button"
+            className="theme-switch"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? 'Switch to Day Mode (D)' : 'Switch to Night Mode (D)'}
+          >
             <span className="theme-switch-left">
               {theme === 'dark' ? <MoonIcon /> : <SunIcon />}
-              <span>{theme === 'dark' ? 'Night Mode' : 'Day Mode'}</span>
+              {!collapsed && <span>{theme === 'dark' ? 'Night Mode' : 'Day Mode'}</span>}
             </span>
-            <span className={`toggle-pill ${theme === 'dark' ? 'on' : ''}`}>
-              <span className="toggle-thumb" />
-            </span>
+            {!collapsed && (
+              <span className={`toggle-pill ${theme === 'dark' ? 'on' : ''}`}>
+                <span className="toggle-thumb" />
+              </span>
+            )}
           </button>
         </div>
       </aside>
