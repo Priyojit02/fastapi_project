@@ -131,8 +131,17 @@ def get_db():
 
 
 from fastapi import FastAPI, Path, Depends, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 
 app= FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 #depends(get_db) means before running the endpoint, run the get_db() function and give me what this gives
 
