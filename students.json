@@ -1,0 +1,29 @@
+{
+    "S002": {
+        "id": 2,
+        "name": "Priyojit",
+        "age": 24,
+        "gpa": 4.0,
+        "department": "ml",
+        "enrolled": 1,
+        "email": "priyojit@google.com"
+    },
+    "S003": {
+        "id": 3,
+        "name": "Rohan Verma",
+        "age": 20,
+        "department": "Electronics",
+        "gpa": 3.5,
+        "enrolled": false,
+        "email": "rohan.verma@example.com"
+    },
+    "S006": {
+        "id": 6,
+        "name": "Priyojit",
+        "age": 24,
+        "gpa": 4.0,
+        "department": "ai",
+        "enrolled": 1,
+        "email": "priyojit@example.com"
+    }
+}
