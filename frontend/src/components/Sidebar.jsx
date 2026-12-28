@@ -15,6 +15,7 @@ export function Sidebar({
   mobileOpen,
   onClose,
   collapsed,
+  onToggleCollapse,
 }) {
   const { theme, toggleTheme } = useTheme()
 
@@ -25,8 +26,15 @@ export function Sidebar({
         className={`sidebar ${mobileOpen ? 'open' : ''} ${collapsed ? 'collapsed' : ''}`}
         aria-label="Main navigation"
       >
-        <div className="sidebar-brand">
-          <div className="brand-mark" title="ScholarDesk">
+        <button
+          type="button"
+          className="sidebar-brand"
+          onClick={onToggleCollapse}
+          title={collapsed ? 'Expand sidebar ([)' : 'Collapse sidebar ([)'}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
+        >
+          <div className="brand-mark">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <path d="M22 10L12 5 2 10l10 5 10-5z" />
               <path d="M6 12v5c3 3 9 3 12 0v-5" />
@@ -38,7 +46,7 @@ export function Sidebar({
               <span className="brand-tier">Enterprise Portal</span>
             </div>
           )}
-        </div>
+        </button>
 
         <div className="nav-section">
           {!collapsed && <div className="nav-label">Workspace</div>}
