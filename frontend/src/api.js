@@ -32,14 +32,14 @@ async function request(path, options = {}) {
   return data
 }
 
-export function fetchStudents({ department, sortBy, order, page, limit }) {
+export function fetchStudents({ department, sortBy, order, page, limit }, signal) {
   const params = new URLSearchParams()
   if (department && department.trim()) params.set('department', department.trim())
   if (sortBy) params.set('sort_by', sortBy)
   if (order) params.set('order', order)
   params.set('page', String(page))
   params.set('limit', String(limit))
-  return request(`/students?${params.toString()}`)
+  return request(`/students?${params.toString()}`, { signal })
 }
 
 export function createStudent(payload) {
@@ -60,6 +60,15 @@ export function deleteStudent(studentId) {
   return request(`/DeleteStudent/${encodeURIComponent(studentId)}`, {
     method: 'DELETE',
   })
+}
+
+// Memoized promise factory so React 19 `use(promise)` never re-fetches on every render
+let openApiPromiseCache = null
+export function getOpenApiSpecPromise() {
+  if (!openApiPromiseCache) {
+    openApiPromiseCache = request('/openapi.json')
+  }
+  return openApiPromiseCache
 }
 
 export function getGrade(gpa) {

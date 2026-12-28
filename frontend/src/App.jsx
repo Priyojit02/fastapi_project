@@ -1,115 +1,59 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  API_URL,
-  createStudent,
-  deleteStudent,
-  fetchStudents,
-  getGrade,
-  updateStudent,
-} from './api.js'
-
-const EMPTY_FORM = {
-  student_id: '',
-  id: '',
-  name: '',
-  age: '',
-  department: '',
-  gpa: '',
-  enrolled: '1',
-  email: '',
-}
-
-function gradeClass(grade) {
-  if (grade === 'A+') return 'grade-badge grade-Aplus'
-  if (grade === 'A') return 'grade-badge grade-A'
-  if (grade === 'B') return 'grade-badge grade-B'
-  return 'grade-badge grade-F'
-}
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { API_URL } from './api.js'
+import { ApiInfoBar } from './components/ApiInfoBar.jsx'
+import { DeleteModal } from './components/DeleteModal.jsx'
+import { StudentModal } from './components/StudentModal.jsx'
+import { StudentTable } from './components/StudentTable.jsx'
+import { useStudents } from './hooks/useStudents.js'
 
 export default function App() {
-  const [students, setStudents] = useState([])
-  const [totalStudents, setTotalStudents] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [slowLoad, setSlowLoad] = useState(false)
-  const [error, setError] = useState('')
-  const [apiStatus, setApiStatus] = useState('checking')
+  const {
+    students,
+    totalStudents,
+    loading,
+    slowLoad,
+    error,
+    apiStatus,
+    departmentInput,
+    deferredDepartment,
+    isStaleFilter,
+    isPending,
+    sortBy,
+    order,
+    page,
+    limit,
+    dispatch,
+    startTransition,
+    loadStudents,
+    removeStudent,
+  } = useStudents()
 
-  // Filters, sorting, pagination
-  const [departmentInput, setDepartmentInput] = useState('')
-  const [department, setDepartment] = useState('')
-  const [sortBy, setSortBy] = useState('')
-  const [order, setOrder] = useState('desc')
-  const [page, setPage] = useState(1)
-  const [limit, setLimit] = useState(5)
+  // useRef for DOM focus: pressing `/` jumps straight into the department search box
+  const searchInputRef = useRef(null)
 
-  // Modal state
-  const [modalMode, setModalMode] = useState(null) // 'create' | 'edit' | null
-  const [form, setForm] = useState(EMPTY_FORM)
-  const [submitting, setSubmitting] = useState(false)
-  const [formError, setFormError] = useState('')
-
-  // Delete confirmation
+  const [modalState, setModalState] = useState(null) // { mode: 'create' | 'edit', student }
   const [deleteTarget, setDeleteTarget] = useState(null)
-  const [deleting, setDeleting] = useState(false)
 
-  // Toast
-  const [toast, setToast] = useState(null)
-
-  const showToast = useCallback((message, type = 'success') => {
-    setToast({ message, type })
-  }, [])
-
-  useEffect(() => {
-    if (!toast) return
-    const timer = setTimeout(() => setToast(null), 3200)
-    return () => clearTimeout(timer)
-  }, [toast])
-
-  // Debounce department search input
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDepartment(departmentInput)
-      setPage(1)
-    }, 350)
-    return () => clearTimeout(timer)
-  }, [departmentInput])
-
-  // Escape key closes modals
+  // Global keyboard shortcuts: `/` focuses search, `n` opens Add modal, `Escape` closes modals
   useEffect(() => {
     const onKeyDown = (e) => {
+      const tag = document.activeElement?.tagName
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+
       if (e.key === 'Escape') {
-        setModalMode(null)
+        setModalState(null)
         setDeleteTarget(null)
+      } else if (e.key === '/' && !isTyping && !modalState && !deleteTarget) {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+      } else if (e.key.toLowerCase() === 'n' && !isTyping && !modalState && !deleteTarget) {
+        e.preventDefault()
+        setModalState({ mode: 'create', student: null })
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
-
-  const loadStudents = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    setSlowLoad(false)
-    const slowTimer = setTimeout(() => setSlowLoad(true), 3000)
-
-    try {
-      const data = await fetchStudents({ department, sortBy, order, page, limit })
-      setStudents(data.students || [])
-      setTotalStudents(data.total_students ?? 0)
-      setApiStatus('online')
-    } catch (err) {
-      setError(err.message || 'Could not reach the API')
-      setApiStatus('error')
-    } finally {
-      clearTimeout(slowTimer)
-      setLoading(false)
-      setSlowLoad(false)
-    }
-  }, [department, sortBy, order, page, limit])
-
-  useEffect(() => {
-    loadStudents()
-  }, [loadStudents])
+  }, [modalState, deleteTarget])
 
   const totalPages = Math.max(1, Math.ceil(totalStudents / limit))
 
@@ -122,93 +66,24 @@ export default function App() {
     return { enrolledCount, avgGpa }
   }, [students])
 
-  const openCreateModal = () => {
-    setForm(EMPTY_FORM)
-    setFormError('')
-    setModalMode('create')
-  }
+  const handleOpenCreate = useCallback(() => {
+    setModalState({ mode: 'create', student: null })
+  }, [])
 
-  const openEditModal = (student) => {
-    setForm({
-      student_id: student.student_id,
-      id: String(student.id ?? ''),
-      name: student.name ?? '',
-      age: String(student.age ?? ''),
-      department: student.department ?? '',
-      gpa: String(student.gpa ?? ''),
-      enrolled: String(student.enrolled ?? 1),
-      email: student.email ?? '',
-    })
-    setFormError('')
-    setModalMode('edit')
-  }
+  const handleOpenEdit = useCallback((student) => {
+    setModalState({ mode: 'edit', student })
+  }, [])
 
-  const handleFieldChange = (field) => (e) => {
-    setForm((prev) => ({ ...prev, [field]: e.target.value }))
-  }
+  const handleOpenDelete = useCallback((student) => {
+    setDeleteTarget(student)
+  }, [])
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    setFormError('')
-    setSubmitting(true)
+  const handleResetFilters = useCallback(() => {
+    startTransition(() => dispatch({ type: 'RESET_FILTERS' }))
+    searchInputRef.current?.focus()
+  }, [dispatch, startTransition])
 
-    try {
-      const payload = {
-        id: Number(form.id),
-        name: form.name.trim(),
-        age: Number(form.age),
-        department: form.department.trim(),
-        gpa: Number(form.gpa),
-        enrolled: Number(form.enrolled),
-        email: form.email.trim(),
-      }
-
-      if (modalMode === 'create') {
-        await createStudent({
-          student_id: form.student_id.trim(),
-          ...payload,
-        })
-        showToast(`Student ${form.student_id.trim()} created`)
-      } else {
-        await updateStudent(form.student_id, payload)
-        showToast(`Student ${form.student_id} updated`)
-      }
-
-      setModalMode(null)
-      await loadStudents()
-    } catch (err) {
-      setFormError(err.message || 'Failed to save student')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget) return
-    setDeleting(true)
-    try {
-      await deleteStudent(deleteTarget.student_id)
-      showToast(`Student ${deleteTarget.student_id} deleted`)
-      setDeleteTarget(null)
-      if (students.length === 1 && page > 1) {
-        setPage((p) => p - 1)
-      } else {
-        await loadStudents()
-      }
-    } catch (err) {
-      showToast(err.message || 'Failed to delete student', 'error')
-    } finally {
-      setDeleting(false)
-    }
-  }
-
-  const handleResetFilters = () => {
-    setDepartmentInput('')
-    setDepartment('')
-    setSortBy('')
-    setOrder('desc')
-    setPage(1)
-  }
+  const isStale = isStaleFilter || isPending
 
   return (
     <div className="page">
@@ -237,11 +112,13 @@ export default function App() {
           <button type="button" className="btn btn-secondary" onClick={loadStudents}>
             Refresh
           </button>
-          <button type="button" className="btn btn-primary" onClick={openCreateModal}>
-            + Add Student
+          <button type="button" className="btn btn-primary" onClick={handleOpenCreate}>
+            + Add Student <kbd className="kbd kbd-primary">N</kbd>
           </button>
         </div>
       </header>
+
+      <ApiInfoBar />
 
       <section className="stats" aria-label="Summary">
         <div className="stat-card">
@@ -260,21 +137,26 @@ export default function App() {
 
       <main className="panel">
         <div className="controls">
-          <input
-            type="text"
-            className="input search-input"
-            placeholder="Filter by department (e.g. Data Science)…"
-            value={departmentInput}
-            onChange={(e) => setDepartmentInput(e.target.value)}
-            aria-label="Filter by department"
-          />
+          <div className="search-wrap">
+            <input
+              ref={searchInputRef}
+              type="text"
+              className="input search-input"
+              placeholder="Filter by department (e.g. Data Science)…"
+              value={departmentInput}
+              onChange={(e) => dispatch({ type: 'SET_DEPARTMENT', payload: e.target.value })}
+              aria-label="Filter by department"
+            />
+            <kbd className="kbd search-kbd" aria-hidden="true">
+              /
+            </kbd>
+          </div>
           <select
             className="select"
             value={sortBy}
-            onChange={(e) => {
-              setSortBy(e.target.value)
-              setPage(1)
-            }}
+            onChange={(e) =>
+              startTransition(() => dispatch({ type: 'SET_SORT_BY', payload: e.target.value }))
+            }
             aria-label="Sort by"
           >
             <option value="">Sort: Default (ID)</option>
@@ -285,10 +167,9 @@ export default function App() {
           <select
             className="select"
             value={order}
-            onChange={(e) => {
-              setOrder(e.target.value)
-              setPage(1)
-            }}
+            onChange={(e) =>
+              startTransition(() => dispatch({ type: 'SET_ORDER', payload: e.target.value }))
+            }
             disabled={!sortBy}
             aria-label="Sort order"
           >
@@ -298,10 +179,9 @@ export default function App() {
           <select
             className="select"
             value={limit}
-            onChange={(e) => {
-              setLimit(Number(e.target.value))
-              setPage(1)
-            }}
+            onChange={(e) =>
+              startTransition(() => dispatch({ type: 'SET_LIMIT', payload: Number(e.target.value) }))
+            }
             aria-label="Rows per page"
           >
             <option value={2}>2 / page</option>
@@ -317,7 +197,7 @@ export default function App() {
 
         {error && <div className="alert">{error}</div>}
 
-        {loading ? (
+        {loading && students.length === 0 ? (
           <div className="state">
             <div className="spinner" />
             <h3>Loading students…</h3>
@@ -329,85 +209,27 @@ export default function App() {
           <div className="state">
             <h3>No students found</h3>
             <p>
-              {department
-                ? `No records matched department "${department}".`
+              {deferredDepartment
+                ? `No records matched department "${deferredDepartment}".`
                 : 'Your database is empty right now. Add your first student to get started.'}
             </p>
-            {department ? (
+            {deferredDepartment ? (
               <button type="button" className="btn btn-secondary" onClick={handleResetFilters}>
                 Clear filter
               </button>
             ) : (
-              <button type="button" className="btn btn-primary" onClick={openCreateModal}>
+              <button type="button" className="btn btn-primary" onClick={handleOpenCreate}>
                 + Add First Student
               </button>
             )}
           </div>
         ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Student ID</th>
-                  <th>Student</th>
-                  <th>Department</th>
-                  <th>Age</th>
-                  <th>GPA &amp; Grade</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {students.map((student) => {
-                  const grade = student.grade || getGrade(student.gpa)
-                  return (
-                    <tr key={student.student_id}>
-                      <td className="id-cell">{student.student_id}</td>
-                      <td>
-                        <div className="student-name">{student.name}</div>
-                        <div className="student-email">{student.email}</div>
-                      </td>
-                      <td>
-                        <span className="pill">{student.department}</span>
-                      </td>
-                      <td>{student.age}</td>
-                      <td>
-                        <span className="gpa-wrap">
-                          {Number(student.gpa).toFixed(2)}
-                          <span className={gradeClass(grade)}>{grade}</span>
-                        </span>
-                      </td>
-                      <td>
-                        <span
-                          className={`pill ${Number(student.enrolled) === 1 ? 'pill-yes' : 'pill-no'}`}
-                        >
-                          {Number(student.enrolled) === 1 ? 'Enrolled' : 'Inactive'}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="row-actions">
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => openEditModal(student)}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost-danger btn-sm"
-                            onClick={() => setDeleteTarget(student)}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          <StudentTable
+            students={students}
+            isStale={isStale || loading}
+            onEdit={handleOpenEdit}
+            onDelete={handleOpenDelete}
+          />
         )}
 
         <div className="pagination">
@@ -419,7 +241,7 @@ export default function App() {
               type="button"
               className="btn btn-secondary btn-sm"
               disabled={page <= 1 || loading}
-              onClick={() => setPage((p) => p - 1)}
+              onClick={() => startTransition(() => dispatch({ type: 'SET_PAGE', payload: page - 1 }))}
             >
               Previous
             </button>
@@ -427,7 +249,7 @@ export default function App() {
               type="button"
               className="btn btn-secondary btn-sm"
               disabled={page >= totalPages || loading}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => startTransition(() => dispatch({ type: 'SET_PAGE', payload: page + 1 }))}
             >
               Next
             </button>
@@ -435,208 +257,21 @@ export default function App() {
         </div>
       </main>
 
-      {modalMode && (
-        <div
-          className="modal-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setModalMode(null)
-          }}
-        >
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-            <div className="modal-header">
-              <h2 id="modal-title">
-                {modalMode === 'create' ? 'Add New Student' : `Edit ${form.student_id}`}
-              </h2>
-              <button
-                type="button"
-                className="close-btn"
-                onClick={() => setModalMode(null)}
-                aria-label="Close"
-              >
-                ×
-              </button>
-            </div>
-            <form onSubmit={handleSubmit}>
-              <div className="modal-body">
-                {formError && <div className="form-error">{formError}</div>}
-                <div className="form-grid">
-                  <div className="field">
-                    <label htmlFor="student_id">Student ID</label>
-                    <input
-                      id="student_id"
-                      className="input"
-                      required
-                      disabled={modalMode === 'edit'}
-                      placeholder="S001"
-                      value={form.student_id}
-                      onChange={handleFieldChange('student_id')}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="id">Numeric ID</label>
-                    <input
-                      id="id"
-                      type="number"
-                      min="1"
-                      required
-                      className="input"
-                      placeholder="1"
-                      value={form.id}
-                      onChange={handleFieldChange('id')}
-                    />
-                  </div>
-                  <div className="field full">
-                    <label htmlFor="name">Full Name</label>
-                    <input
-                      id="name"
-                      className="input"
-                      required
-                      minLength={2}
-                      maxLength={50}
-                      placeholder="Priyojit Ghosh"
-                      value={form.name}
-                      onChange={handleFieldChange('name')}
-                    />
-                  </div>
-                  <div className="field full">
-                    <label htmlFor="email">Email</label>
-                    <input
-                      id="email"
-                      type="email"
-                      className="input"
-                      required
-                      placeholder="priyojit@example.com"
-                      value={form.email}
-                      onChange={handleFieldChange('email')}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="department">Department</label>
-                    <input
-                      id="department"
-                      className="input"
-                      required
-                      minLength={2}
-                      maxLength={100}
-                      placeholder="Data Science"
-                      value={form.department}
-                      onChange={handleFieldChange('department')}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="age">Age</label>
-                    <input
-                      id="age"
-                      type="number"
-                      min="1"
-                      max="100"
-                      required
-                      className="input"
-                      placeholder="24"
-                      value={form.age}
-                      onChange={handleFieldChange('age')}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="gpa">GPA (0 – 4)</label>
-                    <input
-                      id="gpa"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      max="4"
-                      required
-                      className="input"
-                      placeholder="3.9"
-                      value={form.gpa}
-                      onChange={handleFieldChange('gpa')}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="enrolled">Status</label>
-                    <select
-                      id="enrolled"
-                      className="select"
-                      value={form.enrolled}
-                      onChange={handleFieldChange('enrolled')}
-                    >
-                      <option value="1">Enrolled</option>
-                      <option value="0">Inactive</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setModalMode(null)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  {submitting
-                    ? 'Saving…'
-                    : modalMode === 'create'
-                      ? 'Create Student'
-                      : 'Save Changes'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {modalState && (
+        <StudentModal
+          mode={modalState.mode}
+          initialStudent={modalState.student}
+          onClose={() => setModalState(null)}
+          onSaved={loadStudents}
+        />
       )}
 
       {deleteTarget && (
-        <div
-          className="modal-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setDeleteTarget(null)
-          }}
-        >
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="delete-title">
-            <div className="modal-header">
-              <h2 id="delete-title">Delete Student</h2>
-              <button
-                type="button"
-                className="close-btn"
-                onClick={() => setDeleteTarget(null)}
-                aria-label="Close"
-              >
-                ×
-              </button>
-            </div>
-            <div className="modal-body">
-              <p style={{ margin: 0, fontSize: 14, color: '#334155', lineHeight: 1.55 }}>
-                Are you sure you want to delete <strong>{deleteTarget.name}</strong> (
-                <code>{deleteTarget.student_id}</code>)? This removes the record from PostgreSQL.
-              </p>
-            </div>
-            <div className="modal-footer">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setDeleteTarget(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={deleting}
-                onClick={handleConfirmDelete}
-              >
-                {deleting ? 'Deleting…' : 'Delete'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {toast && (
-        <div className={`toast ${toast.type === 'error' ? 'error' : ''}`} role="status">
-          {toast.message}
-        </div>
+        <DeleteModal
+          student={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={removeStudent}
+        />
       )}
     </div>
   )
