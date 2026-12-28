@@ -79,6 +79,14 @@ export default function App() {
     setSidebarCollapsed((prev) => !prev)
   }, [])
 
+  const handleMenuButtonClick = useCallback(() => {
+    if (window.matchMedia('(max-width: 820px)').matches) {
+      setMobileMenuOpen((prev) => !prev)
+    } else {
+      toggleSidebarCollapse()
+    }
+  }, [toggleSidebarCollapse])
+
   // useRef for DOM focus shortcut (`/`)
   const searchInputRef = useRef(null)
 
@@ -166,7 +174,6 @@ export default function App() {
         mobileOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
         collapsed={sidebarCollapsed}
-        onToggleCollapse={toggleSidebarCollapse}
       />
 
       <div className="main-area">
@@ -174,11 +181,13 @@ export default function App() {
           <div className="topbar-left">
             <button
               type="button"
-              className="icon-btn mobile-only"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open menu"
+              className="icon-btn"
+              onClick={handleMenuButtonClick}
+              title={sidebarCollapsed ? 'Expand sidebar ([)' : 'Collapse sidebar ([)'}
+              aria-label="Toggle sidebar"
+              aria-expanded={!sidebarCollapsed}
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <line x1="3" y1="6" x2="21" y2="6" />
                 <line x1="3" y1="12" x2="21" y2="12" />
                 <line x1="3" y1="18" x2="21" y2="18" />
