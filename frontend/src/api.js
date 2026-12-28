@@ -62,15 +62,6 @@ export function deleteStudent(studentId) {
   })
 }
 
-// Memoized promise factory so React 19 `use(promise)` never re-fetches on every render
-let openApiPromiseCache = null
-export function getOpenApiSpecPromise() {
-  if (!openApiPromiseCache) {
-    openApiPromiseCache = request('/openapi.json')
-  }
-  return openApiPromiseCache
-}
-
 export function getGrade(gpa) {
   const n = Number(gpa)
   if (n >= 3.85) return 'A+'

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getGrade } from './api.js'
 import { AnalyticsView } from './components/AnalyticsView.jsx'
-import { ApiInfoBar } from './components/ApiInfoBar.jsx'
 import { DeleteModal } from './components/DeleteModal.jsx'
 import { MoonIcon, Sidebar, SunIcon } from './components/Sidebar.jsx'
 import { StudentDrawer } from './components/StudentDrawer.jsx'
@@ -222,8 +221,6 @@ export default function App() {
         </header>
 
         <div className="content">
-          <ApiInfoBar />
-
           <section className="kpi-grid" aria-label="Key metrics">
             <div className="kpi-card">
               <div className="kpi-top">
