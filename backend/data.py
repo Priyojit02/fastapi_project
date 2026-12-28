@@ -31,3 +31,4 @@ data = {
 for student_id , info in data.items():
     if info["department"] =="Data Science":
         print(info)
+
